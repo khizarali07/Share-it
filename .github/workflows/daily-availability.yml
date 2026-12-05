@@ -1,0 +1,16 @@
+name: Daily availability
+
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-live-site:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the Share-IT site
+        run: curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 10 --max-time 90 --output /dev/null https://share-it-pied.vercel.app/
