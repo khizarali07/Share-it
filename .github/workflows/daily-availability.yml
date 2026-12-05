@@ -14,3 +14,23 @@ jobs:
     steps:
       - name: Check the Share-IT site
         run: curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 10 --max-time 90 --output /dev/null https://share-it-pied.vercel.app/
+      - name: Check the Appwrite database
+        env:
+          APPWRITE_ENDPOINT: https://sgp.cloud.appwrite.io/v1
+          APPWRITE_PROJECT: 6b142d700004548ca303
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        run: |
+          curl --fail --silent --show-error --max-time 30 --output /dev/null \
+            "$APPWRITE_ENDPOINT/databases/shareit-main" \
+            -H "X-Appwrite-Project: $APPWRITE_PROJECT" \
+            -H "X-Appwrite-Key: $APPWRITE_API_KEY"
+      - name: Check the Appwrite file bucket
+        env:
+          APPWRITE_ENDPOINT: https://sgp.cloud.appwrite.io/v1
+          APPWRITE_PROJECT: 6b142d700004548ca303
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        run: |
+          curl --fail --silent --show-error --max-time 30 --output /dev/null \
+            "$APPWRITE_ENDPOINT/storage/buckets/shareit-files" \
+            -H "X-Appwrite-Project: $APPWRITE_PROJECT" \
+            -H "X-Appwrite-Key: $APPWRITE_API_KEY"
