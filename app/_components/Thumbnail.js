@@ -33,6 +33,7 @@ const Thumbnail = ({
         alt="thumbnail" // Accessibility: Alt text for the image
         width={100}
         height={100}
+        unoptimized={isImage}
         className={cn(
           "size-8 object-contain", // Base styles for the image
           imageClassName, // Additional image-specific styles

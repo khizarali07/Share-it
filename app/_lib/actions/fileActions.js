@@ -34,9 +34,13 @@ const handleError = (error, message) => {
  * @returns {Object} - Newly created file document.
  */
 export const uploadFile = async ({ file, ownerId, accountId, path }) => {
-  const { storage, databases } = await createAdminClient();
+  const { storage, tablesDB } = await createAdminClient();
 
   try {
+    const currentUser = await getCurrentUser();
+    if (!currentUser) throw new Error("You must be signed in to upload files.");
+    ownerId = currentUser.$id;
+    accountId = currentUser.accountId;
     // Create an InputFile object from the uploaded file buffer
     const inputFile = InputFile.fromBuffer(file, file.name);
 
@@ -61,8 +65,8 @@ export const uploadFile = async ({ file, ownerId, accountId, path }) => {
     };
 
     // Create a document in the database for the uploaded file
-    const newFile = await databases
-      .createDocument(
+    const newFile = await tablesDB
+      .createRow(
         appwriteConfig.databaseId,
         appwriteConfig.filesCollectionId,
         ID.unique(),
@@ -124,21 +128,20 @@ export const getFiles = async ({
   sort = "$createdAt-desc", // Default sort is by creation date, descending.
   limit,
 }) => {
-  // Create an Appwrite admin client to interact with the database.
-  const { databases } = await createAdminClient();
-
   try {
     // Fetch the current user from the application context.
     const currentUser = await getCurrentUser();
 
     // If the current user is not found, throw an error.
-    if (!currentUser) throw new Error("User not found");
+    if (!currentUser) return parseStringify({ total: 0, rows: [], documents: [] });
+
+    const { tablesDB } = await createAdminClient();
 
     // Create queries for fetching files based on user input.
     const queries = createQueries(currentUser, types, searchText, sort, limit);
 
     // Fetch the list of files from the database using the generated queries.
-    const files = await databases.listDocuments(
+    const files = await tablesDB.listRows(
       appwriteConfig.databaseId, // The database ID in Appwrite.
       appwriteConfig.filesCollectionId, // The collection ID for files.
       queries // The queries array.
@@ -147,7 +150,8 @@ export const getFiles = async ({
     console.log({ files }); // Log the fetched files for debugging.
 
     // Parse the files object into a JSON-safe format and return it.
-    return parseStringify(files);
+    const rows = files.rows.map((row) => ({ ...row, url: constructFileUrl(row.bucketFileId) }));
+    return parseStringify({ ...files, rows, documents: rows });
   } catch (error) {
     // Handle any errors that occur during the file fetch process.
     handleError(error, "Failed to get files");
@@ -156,14 +160,15 @@ export const getFiles = async ({
 
 export const renameFile = async ({ fileId, name, extension, path }) => {
   // Create an Appwrite admin client to interact with the database.
-  const { databases } = await createAdminClient();
+  const { tablesDB } = await createAdminClient();
 
   try {
+    await assertFileOwner(tablesDB, fileId);
     // Construct the new name for the file by appending the extension.
     const newName = `${name}.${extension}`;
 
     // Update the file document in the database with the new name.
-    const updatedFile = await databases.updateDocument(
+    const updatedFile = await tablesDB.updateRow(
       appwriteConfig.databaseId, // The database ID in Appwrite.
       appwriteConfig.filesCollectionId, // The collection ID for files.
       fileId, // The ID of the file to update.
@@ -185,11 +190,12 @@ export const renameFile = async ({ fileId, name, extension, path }) => {
 
 export const updateFileUsers = async ({ fileId, emails, path }) => {
   // Create an admin client for accessing Appwrite services
-  const { databases } = await createAdminClient();
+  const { tablesDB } = await createAdminClient();
 
   try {
+    await assertFileOwner(tablesDB, fileId);
     // Update the document in the database with the new list of users (emails)
-    const updatedFile = await databases.updateDocument(
+    const updatedFile = await tablesDB.updateRow(
       appwriteConfig.databaseId, // ID of the database containing the file
       appwriteConfig.filesCollectionId, // ID of the collection where the file document is stored
       fileId, // ID of the document to be updated
@@ -211,20 +217,19 @@ export const updateFileUsers = async ({ fileId, emails, path }) => {
 
 export const deleteFile = async ({ fileId, bucketFileId, path }) => {
   // Create an admin client for accessing Appwrite services
-  const { databases, storage } = await createAdminClient();
+  const { tablesDB, storage } = await createAdminClient();
 
   try {
+    const file = await assertFileOwner(tablesDB, fileId);
+    bucketFileId = file.bucketFileId;
     // Delete the document representing the file from the database
-    const deletedFile = await databases.deleteDocument(
+    await tablesDB.deleteRow(
       appwriteConfig.databaseId, // ID of the database
       appwriteConfig.filesCollectionId, // ID of the collection where the document is stored
       fileId // ID of the document to delete
     );
 
-    if (deletedFile) {
-      // If the document deletion was successful, delete the actual file from storage
-      await storage.deleteFile(appwriteConfig.bucketId, bucketFileId);
-    }
+    await storage.deleteFile(appwriteConfig.bucketId, bucketFileId);
 
     // Revalidate the specific path to ensure the frontend reflects the deletion
     revalidatePath(path);
@@ -238,28 +243,27 @@ export const deleteFile = async ({ fileId, bucketFileId, path }) => {
 };
 
 export async function getTotalSpaceUsed() {
+  const totalSpace = {
+    image: { size: 0, latestDate: "" },
+    document: { size: 0, latestDate: "" },
+    video: { size: 0, latestDate: "" },
+    audio: { size: 0, latestDate: "" },
+    other: { size: 0, latestDate: "" },
+    used: 0,
+    all: 2 * 1024 * 1024 * 1024,
+  };
   try {
-    const { databases } = await createSessionClient();
     const currentUser = await getCurrentUser();
-    if (!currentUser) throw new Error("User is not authenticated.");
+    if (!currentUser) return parseStringify(totalSpace);
+    const { tablesDB } = await createAdminClient();
 
-    const files = await databases.listDocuments(
+    const files = await tablesDB.listRows(
       appwriteConfig.databaseId,
       appwriteConfig.filesCollectionId,
       [Query.equal("owner", [currentUser.$id])]
     );
 
-    const totalSpace = {
-      image: { size: 0, latestDate: "" },
-      document: { size: 0, latestDate: "" },
-      video: { size: 0, latestDate: "" },
-      audio: { size: 0, latestDate: "" },
-      other: { size: 0, latestDate: "" },
-      used: 0,
-      all: 2 * 1024 * 1024 * 1024, // 2GB available bucket storage
-    };
-
-    files.documents.forEach((file) => {
+    files.rows.forEach((file) => {
       const fileType = file.type; // Removed TypeScript type annotation
       totalSpace[fileType].size += file.size;
       totalSpace.used += file.size;
@@ -277,3 +281,11 @@ export async function getTotalSpaceUsed() {
     handleError(error, "Error calculating total space used:");
   }
 }
+
+const assertFileOwner = async (tablesDB, fileId) => {
+  const currentUser = await getCurrentUser();
+  if (!currentUser) throw new Error("You must be signed in.");
+  const file = await tablesDB.getRow(appwriteConfig.databaseId, appwriteConfig.filesCollectionId, fileId);
+  if (file.owner !== currentUser.$id && file.accountId !== currentUser.accountId) throw new Error("You cannot modify this file.");
+  return file;
+};

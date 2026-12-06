@@ -1,7 +1,7 @@
 "use server";
 
 // Import required Appwrite SDK modules
-import { Account, Avatars, Client, Databases, Storage } from "node-appwrite";
+import { Account, Avatars, Client, TablesDB, Storage } from "node-appwrite";
 import { appwriteConfig } from "./config"; // Import configuration (endpoint URL, project ID, etc.)
 import { cookies } from "next/headers"; // Import Next.js cookies utility
 
@@ -31,8 +31,8 @@ export const createSessionClient = async () => {
       return new Account(client);
     },
     // Access the Databases service for database operations
-    get databases() {
-      return new Databases(client);
+    get tablesDB() {
+      return new TablesDB(client);
     },
   };
 };
@@ -55,8 +55,8 @@ export const createAdminClient = async () => {
       return new Account(client);
     },
     // Access the Databases service for database operations
-    get databases() {
-      return new Databases(client);
+    get tablesDB() {
+      return new TablesDB(client);
     },
     // Access the Storage service for file management
     get storage() {

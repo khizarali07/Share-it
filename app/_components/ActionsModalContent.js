@@ -1,4 +1,3 @@
-import { Models } from "node-appwrite";
 import Thumbnail from "@/app/_components/Thumbnail";
 import FormattedDateTime from "@/app/_components/FormattedDateTime";
 import { convertFileSize, formatDateTime } from "@/lib/utils";

@@ -11,6 +11,7 @@ const nextConfig = {
       bodySizeLimit: "100MB",
     },
   },
+  serverExternalPackages: ["node-appwrite"],
   images: {
     remotePatterns: [
       {
@@ -24,6 +25,10 @@ const nextConfig = {
       {
         protocol: "https",
         hostname: "cloud.appwrite.io",
+      },
+      {
+        protocol: "https",
+        hostname: "sgp.cloud.appwrite.io",
       },
     ],
   },

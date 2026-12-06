@@ -9,15 +9,11 @@ const { cookies } = require("next/headers");
 const { avatarPlaceholderUrl } = require("@/constants");
 
 const getUserByEmail = async (email) => {
-  const { databases } = await createAdminClient();
+  const { tablesDB } = await createAdminClient();
 
-  const result = await databases.listDocuments(
-    appwriteConfig.databaseId,
-    appwriteConfig.usersCollectionId,
-    [Query.equal("email", [email])]
-  );
+  const result = await tablesDB.listRows(appwriteConfig.databaseId, appwriteConfig.usersCollectionId, [Query.equal("email", [email])]);
 
-  return result.total > 0 ? result.documents[0] : null;
+  return result.total > 0 ? result.rows[0] : null;
 };
 
 /**
@@ -74,10 +70,10 @@ export const createAccount = async (input) => {
 
   // If the user does not exist, add their details to the database
   if (!existingUser) {
-    const { databases } = await createAdminClient(); // Create a database client using admin privileges
+    const { tablesDB } = await createAdminClient();
 
     // Create a document in the users collection
-    await databases.createDocument(
+    await tablesDB.createRow(
       appwriteConfig.databaseId, // The database ID from the configuration
       appwriteConfig.usersCollectionId, // The users collection ID
       ID.unique(), // Generate a unique document ID
@@ -155,11 +151,11 @@ export const signInUser = async (input) => {
 
 export const getCurrentUser = async () => {
   try {
-    const { databases, account } = await createSessionClient();
+    const { tablesDB, account } = await createSessionClient();
 
     const result = await account.get();
 
-    const user = await databases.listDocuments(
+    const user = await tablesDB.listRows(
       appwriteConfig.databaseId,
       appwriteConfig.usersCollectionId,
       [Query.equal("accountId", result.$id)]
@@ -167,9 +163,9 @@ export const getCurrentUser = async () => {
 
     if (user.total <= 0) return null;
 
-    return parseStringify(user.documents[0]);
+    return parseStringify(user.rows[0]);
   } catch (error) {
-    console.log(error);
+    return null;
   }
 };
 
