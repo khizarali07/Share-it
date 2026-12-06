@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/app/_lib/appwrite";
 import { getCurrentUser } from "@/app/_lib/actions/userActions";
 import { appwriteConfig } from "@/app/_lib/appwrite/config";
-import { Query } from "node-appwrite";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +12,7 @@ export async function GET(request, { params }) {
     const { fileId, mode } = await params;
     if (mode !== "view" && mode !== "download") return new Response("Not found", { status: 404 });
     const { tablesDB, storage } = await createAdminClient();
-    const result = await tablesDB.listRows(appwriteConfig.databaseId, appwriteConfig.filesCollectionId, [Query.equal("bucketFileId", [fileId]), Query.limit(1)]);
+    const result = await tablesDB.listRows(appwriteConfig.databaseId, appwriteConfig.filesCollectionId, [JSON.stringify({ method: "equal", attribute: "bucketFileId", values: [fileId] }), JSON.stringify({ method: "limit", values: [1] })]);
     const file = result.rows[0];
     if (!file || (file.owner !== user.$id && file.accountId !== user.accountId && !file.users?.includes(user.email))) {
       return new Response("Not found", { status: 404 });

@@ -3,15 +3,16 @@
 // Import necessary modules and configurations
 const { createAdminClient, createSessionClient } = require("../appwrite/index");
 const { appwriteConfig } = require("../appwrite/config");
-const { Query, ID } = require("node-appwrite");
+const { ID } = require("node-appwrite");
 const { parseStringify } = require("@/lib/utils");
 const { cookies } = require("next/headers");
 const { avatarPlaceholderUrl } = require("@/constants");
+const equal = (attribute, values) => JSON.stringify({ method: "equal", attribute, values });
 
 const getUserByEmail = async (email) => {
   const { tablesDB } = await createAdminClient();
 
-  const result = await tablesDB.listRows(appwriteConfig.databaseId, appwriteConfig.usersCollectionId, [Query.equal("email", [email])]);
+  const result = await tablesDB.listRows(appwriteConfig.databaseId, appwriteConfig.usersCollectionId, [equal("email", [email])]);
 
   return result.total > 0 ? result.rows[0] : null;
 };
@@ -22,7 +23,7 @@ const getUserByEmail = async (email) => {
  * @param {string} message - Custom context message for the error.
  */
 const handleError = (error, message) => {
-  console.error(error, message); // Log the error and message for debugging
+  console.error(message, { type: error?.type, code: error?.code, message: error?.message });
   throw error; // Re-throw the error for propagation
 };
 
@@ -58,8 +59,6 @@ export const sendEmailOTP = async (input) => {
  */
 export const createAccount = async (input) => {
   const { fullName, email } = input; // Extract fullName and email from input object
-
-  console.log(fullName, email);
 
   // Check if the user already exists in the database
   const existingUser = await getUserByEmail(email);
@@ -158,7 +157,7 @@ export const getCurrentUser = async () => {
     const user = await tablesDB.listRows(
       appwriteConfig.databaseId,
       appwriteConfig.usersCollectionId,
-      [Query.equal("accountId", result.$id)]
+      [equal("accountId", [result.$id])]
     );
 
     if (user.total <= 0) return null;

@@ -3,12 +3,15 @@
 const { createAdminClient, createSessionClient } = require("../appwrite/index");
 const { InputFile } = require("node-appwrite/file");
 const { appwriteConfig } = require("../appwrite/config");
-const { ID, Models, Query } = require("node-appwrite");
+const { ID } = require("node-appwrite");
 const {
   constructFileUrl,
   getFileType,
   parseStringify,
 } = require("@/lib/utils");
+const query = (method, attribute, values) => JSON.stringify({ method, ...(attribute ? { attribute } : {}), ...(values ? { values } : {}) });
+const equal = (attribute, values) => query("equal", attribute, values);
+const contains = (attribute, values) => query("contains", attribute, values);
 const { revalidatePath } = require("next/cache");
 const { getCurrentUser } = require("@/app/_lib/actions/userActions");
 
@@ -93,20 +96,17 @@ const createQueries = (currentUser, types, searchText, sort, limit) => {
   // Initialize the queries array with a query to filter files
   // where the current user is either the owner or included in the `users` field.
   const queries = [
-    Query.or([
-      Query.equal("owner", [currentUser.$id]),
-      Query.contains("users", [currentUser.email]),
-    ]),
+    query("or", undefined, [JSON.parse(equal("owner", [currentUser.$id])), JSON.parse(contains("users", [currentUser.email]))]),
   ];
 
   // Add a query to filter by file types if types are provided.
-  if (types.length > 0) queries.push(Query.equal("type", types));
+  if (types.length > 0) queries.push(equal("type", types));
 
   // Add a query to search for files by name if a searchText is provided.
-  if (searchText) queries.push(Query.contains("name", searchText));
+  if (searchText) queries.push(contains("name", [searchText]));
 
   // Add a query to limit the number of results if a limit is specified.
-  if (limit) queries.push(Query.limit(limit));
+  if (limit) queries.push(query("limit", undefined, [limit]));
 
   // If sort is provided, split it into the field to sort by and the order (asc/desc).
   if (sort) {
@@ -114,7 +114,7 @@ const createQueries = (currentUser, types, searchText, sort, limit) => {
 
     // Add a query to sort in ascending or descending order.
     queries.push(
-      orderBy === "asc" ? Query.orderAsc(sortBy) : Query.orderDesc(sortBy)
+      query(orderBy === "asc" ? "orderAsc" : "orderDesc", sortBy)
     );
   }
 
@@ -260,7 +260,7 @@ export async function getTotalSpaceUsed() {
     const files = await tablesDB.listRows(
       appwriteConfig.databaseId,
       appwriteConfig.filesCollectionId,
-      [Query.equal("owner", [currentUser.$id])]
+      [equal("owner", [currentUser.$id])]
     );
 
     files.rows.forEach((file) => {
