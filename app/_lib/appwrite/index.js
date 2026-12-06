@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 
 // Import required Appwrite SDK modules
 import { Account, Avatars, Client, TablesDB, Storage } from "node-appwrite";

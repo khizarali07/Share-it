@@ -1,12 +1,11 @@
 "use server";
 
-// Import necessary modules and configurations
-const { createAdminClient, createSessionClient } = require("../appwrite/index");
-const { appwriteConfig } = require("../appwrite/config");
-const { ID } = require("node-appwrite");
-const { parseStringify } = require("@/lib/utils");
-const { cookies } = require("next/headers");
-const { avatarPlaceholderUrl } = require("@/constants");
+import { createAdminClient, createSessionClient } from "../appwrite/index";
+import { appwriteConfig } from "../appwrite/config";
+import { ID } from "node-appwrite";
+import { parseStringify } from "@/lib/utils";
+import { cookies } from "next/headers";
+import { avatarPlaceholderUrl } from "@/constants";
 const equal = (attribute, values) => JSON.stringify({ method: "equal", attribute, values });
 
 const getUserByEmail = async (email) => {

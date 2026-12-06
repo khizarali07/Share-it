@@ -1,19 +1,20 @@
 "use server";
 
-const { createAdminClient, createSessionClient } = require("../appwrite/index");
-const { InputFile } = require("node-appwrite/file");
-const { appwriteConfig } = require("../appwrite/config");
-const { ID } = require("node-appwrite");
-const {
+import { createAdminClient, createSessionClient } from "../appwrite/index";
+import { InputFile } from "node-appwrite/file";
+import { appwriteConfig } from "../appwrite/config";
+import { ID } from "node-appwrite";
+import {
   constructFileUrl,
   getFileType,
   parseStringify,
-} = require("@/lib/utils");
+} from "@/lib/utils";
+import { revalidatePath } from "next/cache";
+import { getCurrentUser } from "@/app/_lib/actions/userActions";
+
 const query = (method, attribute, values) => JSON.stringify({ method, ...(attribute ? { attribute } : {}), ...(values ? { values } : {}) });
 const equal = (attribute, values) => query("equal", attribute, values);
 const contains = (attribute, values) => query("contains", attribute, values);
-const { revalidatePath } = require("next/cache");
-const { getCurrentUser } = require("@/app/_lib/actions/userActions");
 
 /**
  * Handles errors by logging and throwing the error.
