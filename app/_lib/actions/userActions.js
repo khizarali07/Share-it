@@ -5,6 +5,7 @@ import { appwriteConfig } from "../appwrite/config";
 import { ID } from "node-appwrite";
 import { parseStringify } from "@/lib/utils";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { avatarPlaceholderUrl } from "@/constants";
 const equal = (attribute, values) => JSON.stringify({ method: "equal", attribute, values });
 
@@ -39,8 +40,6 @@ export const sendEmailOTP = async (input) => {
   try {
     // Generate a unique email token for the user
     const session = await account.createEmailToken(ID.unique(), email);
-
-    console.log(session.userId);
 
     return session.userId; // Return the user ID associated with the email token
   } catch (error) {
